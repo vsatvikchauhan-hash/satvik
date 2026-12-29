@@ -90,5 +90,3 @@ Visitors who prefer reduced motion, or whose device has no WebGL 2, get `still-*
 `walnut` and `leather` are generated surfaces.
 
 `public/assets` holds crops of the supplied product photos and rulebook art, straightened and colour-corrected. The originals are not in this repo. `card-gyan`, `noble-1` and `card-example` had small rulebook annotations or overlaps painted out.
-
-[executed on device: DESKTOP-UTSLJB9 (aaae86a0-7e7a-45b6-b2d3-b8987248735f)]

@@ -1,0 +1,38 @@
+.page-band { padding: 9.5rem var(--gutter) clamp(3rem, 6vw, 5rem); }
+.page-band h1 { font-size: var(--step-3); max-width: 18ch; }
+.page-full { min-height: 88svh; display: grid; align-content: center; gap: 1.6rem; }
+.page-full h1:focus { outline: none; }
+.prose { display: grid; gap: 1.2rem; padding-top: clamp(2.5rem, 5vw, 4rem); }
+.prose h2:first-child { margin-top: 0; }
+.prose h2 { font-size: var(--step-2); margin-top: 1.8rem; color: var(--gold-light); }
+
+.order { background: var(--ivory); color: var(--charcoal); display: grid; grid-template-columns: 6fr 5fr; gap: clamp(2.5rem, 7vw, 7rem); align-items: start; padding-top: clamp(3rem, 6vw, 5rem); }
+.order form { display: grid; gap: 1.5rem; }
+.order h2 { font-size: var(--step-2); }
+.field { display: grid; gap: 0.45rem; align-content: start; }
+.field label { font-weight: 600; }
+.field input, .field textarea, .field select { width: 100%; min-height: 3.25rem; padding: 0.75rem 0.9rem; background: #fbf7ef; border: 1px solid #8a7a5c; border-radius: 0; }
+.field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible { outline: 2px solid var(--burgundy); outline-offset: 1px; }
+.field .short { max-width: 12rem; }
+.order form h2:not(:first-child) { margin-top: 1.2rem; }
+.field [aria-invalid='true'] { border-color: #a3182f; }
+.field-error, .problem { color: #a3182f; font-weight: 500; }
+.problem:empty { display: none; }
+.field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.trap { position: absolute; left: -9999px; }
+.order aside { position: sticky; top: 2rem; display: grid; gap: 1.5rem; }
+.receipt { width: min(100%, 34rem); font-variant-numeric: lining-nums tabular-nums; }
+.receipt > div { display: flex; justify-content: space-between; gap: 1.5rem; padding: 0.8rem 0; border-bottom: 1px solid #b3945980; }
+.receipt dd { font-weight: 600; text-align: right; }
+.receipt dd > span { display: block; }
+.receipt s { font-weight: 400; }
+.receipt-total { font-size: var(--step-1); }
+@media (max-width: 800px) { .order { grid-template-columns: 1fr; } .order aside { position: static; order: -1; } .order aside img { display: none; } }
+@media (max-width: 480px) { .field-pair { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } }
+.quantity { display: grid; grid-template-columns: 3.25rem 5rem 3.25rem; }
+.quantity input { text-align: center; font-variant-numeric: lining-nums tabular-nums; }
+.quantity button { border: 1px solid #8a7a5c; background: none; font-size: 1.4rem; cursor: pointer; }
+.quantity button:first-child { border-right: 0; }
+.quantity button:last-child { border-left: 0; }
+.quantity button:hover { background: #e6dac4; }
+.call { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; color: var(--burgundy); }
