@@ -34,7 +34,7 @@ export async function GET(request: Request): Promise<Response> {
       response_type: 'code',
       scope: 'https://www.googleapis.com/auth/gmail.send',
       access_type: 'offline',
-      prompt: 'consent',
+      prompt: 'consent select_account',
       include_granted_scopes: 'true',
       state,
     }).toString()
