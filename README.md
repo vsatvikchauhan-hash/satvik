@@ -41,45 +41,32 @@ Import the repo in Vercel. `vercel.json` sets the rest. Then:
 - `api/order.ts`: takes an order, emails the seller and customer
 - `api/razorpay-webhook.ts`: emails both once Razorpay confirms a payment
 
-## Order email (Gmail API OAuth 2.0)
+## Transactional email (Resend)
 
-Email is sent through the Gmail API over HTTPS. No Gmail App Password or SMTP password is used. The server requests only the `gmail.send` scope.
+Order and payment emails are sent through the Resend HTTPS API. No SMTP, Gmail OAuth, or Gmail App Password is used.
 
-1. In Google Cloud Console, create a project and enable the Gmail API.
-2. Configure the Google Auth Platform consent screen. Add the account that owns `GMAIL_USER` as a test user while testing.
-3. Create an OAuth client ID of type **Web application**. Add this exact authorized redirect URI: `https://YOUR-SITE/api/gmail-oauth` (replace `YOUR-SITE` with the deployed Vercel hostname).
-4. Add the initial OAuth environment variables to Vercel and redeploy.
-5. While signed in as the mailbox owner, visit `https://YOUR-SITE/api/gmail-oauth?action=start` and approve the `gmail.send` permission. The callback displays a refresh token once. Add it to Vercel as `GMAIL_REFRESH_TOKEN`; do not share it or commit it.
-6. Add the remaining variables and redeploy again.
+1. In Resend, verify the sending domain `kalaakruti.com` and publish the DNS records shown for that domain at the DNS provider.
+2. Create a Resend API key with **sending access** restricted to `kalaakruti.com`.
+3. Add these Vercel environment variables to **Production, Preview and Development** as appropriate, then redeploy:
+   - `RESEND_API_KEY`: the Resend API key (secret; never commit it).
+   - `MAIL_FROM`: a verified sender, e.g. `Kalaaकृति <orders@kalaakruti.com>`.
+   - `ORDER_NOTIFY_EMAIL`: the seller inbox that receives new orders.
+4. Send a test order using Razorpay test mode and verify that the seller and customer each receive the PDF invoice.
 
-Required Vercel environment variables:
+The server returns a generic error if email is not configured. Provider errors and customer addresses are not returned to the browser or written to logs. Paid-order email sends use Resend idempotency keys to reduce duplicate messages if Razorpay retries a webhook.
 
-| Variable | Value |
-| --- | --- |
-| `GMAIL_CLIENT_ID` | OAuth client ID from Google Cloud |
-| `GMAIL_CLIENT_SECRET` | OAuth client secret from Google Cloud |
-| `GMAIL_REDIRECT_URI` | `https://YOUR-SITE/api/gmail-oauth` |
-| `GMAIL_OAUTH_STATE_SECRET` | A unique, long random secret used to protect the OAuth callback state |
-| `GMAIL_USER` | Gmail account authorized to send mail |
-| `GMAIL_REFRESH_TOKEN` | Refresh token returned by the one-time authorization flow |
-| `MAIL_FROM` | Sender display name and the same Gmail address, e.g. `Kalaakruti <mail@example.com>` |
-| `ORDER_NOTIFY_EMAIL` | Inbox that receives new orders |
-
-**Important OAuth testing limitation:** Google says refresh tokens for an External app whose publishing status is Testing expire after seven days when Gmail scopes are requested. For ongoing use, the account owner must review the app publishing/verification requirements in Google Cloud and move it out of Testing as appropriate. Gmail `gmail.send` is a sensitive scope; do not promise uninterrupted production sending until Google has approved or otherwise permitted the app's intended use. See Google's OAuth documentation.
-
-Never commit OAuth client secrets or refresh tokens. Keep them only in Vercel environment variables. The authorization callback displays the refresh token once so the account owner can add it to Vercel; close that page after copying.
 
 ## Turning on Razorpay checkout inside the order form
 
 This replaces the Razorpay page and confirms payments automatically.
 
-1. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. All three are required.
-2. In Razorpay, turn on automatic capture and add a webhook for `payment.captured` to `https://YOUR-SITE/api/razorpay-webhook` with the same webhook secret.
-3. Test with test keys before using live keys.
+1. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in Vercel for the intended environment. Keep the secret values private.
+2. In Razorpay, enable automatic capture and configure a webhook for `payment.captured` at `https://YOUR-SITE/api/razorpay-webhook`, using the exact same webhook secret as `RAZORPAY_WEBHOOK_SECRET`.
+3. Test the complete checkout and webhook flow with Razorpay test keys first. Switch to live keys only after verifying successful capture, invoice emails and refund handling.
 
 Online payment stops when the launch offer ends (31 January 2027), because the delivery charge after that is not decided. Orders then go back to email. Change `shared/offer.ts` once it is.
 
-There is no database. Orders exist in the seller's inbox and, for paid orders, in the Razorpay dashboard.
+There is no database or admin order console yet. Order details are sent to the seller inbox and paid transactions appear in Razorpay. For production operations, add a persistent database with unique Razorpay payment IDs, webhook event records, fulfilment status and an authenticated admin view. Resend idempotency limits duplicate emails but does not replace durable order storage.
 
 ## Without 3D
 
