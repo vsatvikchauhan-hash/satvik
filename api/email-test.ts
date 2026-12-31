@@ -24,7 +24,7 @@ export async function GET(request: Request): Promise<Response> {
     })
     return Response.json({ ok: true, message: 'Test email sent. No order or payment was created.' }, { headers })
   } catch (error) {
-    console.error('email test failed:', (error as { code?: string }).code ?? 'send_failed')
+    console.error('email test failed:', error instanceof Error ? error.message : 'unknown_error')
     return Response.json({ error: 'Test email could not be sent. Check Vercel runtime logs.' }, { status: 502, headers })
   }
 }
