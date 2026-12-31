@@ -24,6 +24,11 @@ export async function sendMail(message: SendMailOptions, _options: { idempotency
 
   const transporter = nodemailer.createTransport({
     service: 'gmail',
+    // Bound SMTP/OAuth network waits so Razorpay webhooks never hang until
+    // Vercel's 300-second function timeout.
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: {
       type: 'OAuth2',
       user: GMAIL_USER,
