@@ -39,7 +39,10 @@ export async function sendMail(message: SendMailOptions) {
     }),
     signal: AbortSignal.timeout(8000),
   })
-  if (!tokenResponse.ok) throw new Error(`Google OAuth token request failed (${tokenResponse.status})`)
+  if (!tokenResponse.ok) {
+    const oauthError = await tokenResponse.json().catch(() => ({})) as { error?: string; error_description?: string }
+    throw new Error(`Google OAuth token request failed (${tokenResponse.status}): ${oauthError.error ?? 'unknown'} — ${oauthError.error_description ?? 'No description'}`)
+  }
   const token = (await tokenResponse.json()) as { access_token?: string }
   if (!token.access_token) throw new Error('Google OAuth did not return an access token')
 
