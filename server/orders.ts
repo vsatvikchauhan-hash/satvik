@@ -1,4 +1,5 @@
-import { get, list, put } from '@vercel/blob'
+import { del, get, list, put } from '@vercel/blob'
+import { randomUUID } from 'node:crypto'
 
 export interface StoredOrder {
   name: string
@@ -83,4 +84,18 @@ export async function listOrders(): Promise<StoredOrder[]> {
   }))
   return records.filter((order): order is StoredOrder => !!order)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+export async function testOrderStorage(): Promise<void> {
+  const pathname = `diagnostics/${randomUUID()}.txt`
+  const token = blobToken()
+  await put(pathname, 'Kalaakruti private order storage check', { access: 'private', token, contentType: 'text/plain' })
+  try {
+    const result = await get(pathname, { access: 'private', token, useCache: false })
+    if (!result?.stream || await new Response(result.stream).text() !== 'Kalaakruti private order storage check') {
+      throw new Error('Private Blob read-back did not match the test data')
+    }
+  } finally {
+    await del(pathname, { token })
+  }
 }
