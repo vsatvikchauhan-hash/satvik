@@ -29,6 +29,7 @@ function authorized(request: Request): boolean {
 }
 
 export async function GET(request: Request): Promise<Response> {
+  if (process.env.VERCEL_ENV !== 'preview') return new Response(null, { status: 404 })
   if (!request.headers.has('authorization')) {
     return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
   }
