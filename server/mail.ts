@@ -1,4 +1,4 @@
-import nodemailer, { type SendMailOptions } from 'nodemailer'
+import type { SendMailOptions } from 'nodemailer'
 import { BRAND_NAME, PAY_URL, PRODUCT_NAME } from '../shared/offer.ts'
 import { invoicePdf } from './invoice.ts'
 import { addressLines, type Order } from '../shared/order.ts'
@@ -42,10 +42,6 @@ export async function sendMail(message: SendMailOptions, options: { idempotencyK
       content_type: attachment.contentType ?? 'application/octet-stream',
     }
   })
-  const headers: Record<string, string> = {}
-  if (message.messageId) headers['Message-ID'] = message.messageId
-  if (message.headers && !Array.isArray(message.headers)) Object.assign(headers, message.headers)
-
   const payload = {
     from,
     to: mailbox(message.to!),
@@ -54,7 +50,6 @@ export async function sendMail(message: SendMailOptions, options: { idempotencyK
     ...(message.text ? { text: message.text } : {}),
     ...(message.html ? { html: message.html } : {}),
     ...(attachments.length ? { attachments } : {}),
-    ...(Object.keys(headers).length ? { headers } : {}),
   }
 
   const response = await fetch('https://api.resend.com/emails', {
