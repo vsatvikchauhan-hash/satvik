@@ -26,5 +26,5 @@
       ]
     }
   ],
-  "installCommand": "npm ci"
+  "installCommand": "npm install --include=dev --force"
 }
