@@ -5,7 +5,7 @@ import { NOTES_SOURCE, razorpay } from '../server/razorpay.ts'
 
 interface WebhookEvent {
   event?: string
-  payload?: { payment?: { entity?: { id?: string; order_id?: string; amount?: number; currency?: string } } }
+  payload?: { payment?: { entity?: { id?: string; order_id?: string; amount?: number; currency?: string; status?: string } } }
 }
 
 const reply = (status: number, body: object) => Response.json(body, { status })
@@ -36,10 +36,10 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const order = await razorpay(`orders/${encodeURIComponent(payment.order_id)}`)
-    if (order.notes?.source !== NOTES_SOURCE) return reply(200, { ignored: true })
+    if (order.id !== payment.order_id || order.notes?.source !== NOTES_SOURCE) return reply(200, { ignored: true })
 
     const details = validateOrder(order.notes)
-    if (!details.ok || payment.amount !== order.amount || payment.currency !== order.currency || order.currency !== 'INR') {
+    if (!details.ok || payment.status !== 'captured' || payment.amount !== order.amount || payment.currency !== order.currency || order.currency !== 'INR' || !order.notes.reference) {
       // A retry cannot fix this, so acknowledge it and leave it for a person to check.
       console.error(`webhook: payment ${payment.id} does not match its order; check it in the Razorpay dashboard`)
       return reply(200, { ignored: true })
@@ -52,12 +52,12 @@ export async function POST(request: Request): Promise<Response> {
       freeDelivery: true, // Razorpay orders are only created while delivery is free.
       paymentId: payment.id,
     }
-    // shortcut: no database, so a Razorpay retry can resend an email; the fixed Message-ID
-    // lets mail clients collapse the copies. Record sent payments if duplicates matter.
+    // Resend idempotency keys suppress duplicate delivery when Razorpay retries
+    // the same captured-payment webhook. A database is still needed for durable order state.
     const attachments = [await invoiceFile(paid)]
-    await sendMail({ ...sellerEmail(paid), attachments, messageId: `<seller.${payment.id}@kalak.order>` })
+    await sendMail({ ...sellerEmail(paid), attachments }, { idempotencyKey: `razorpay-paid-seller-${payment.id}` })
     try {
-      await sendMail({ ...customerEmail(paid), attachments, messageId: `<customer.${payment.id}@kalak.order>` })
+      await sendMail({ ...customerEmail(paid), attachments }, { idempotencyKey: `razorpay-paid-customer-${payment.id}` })
     } catch (error) {
       // The seller already has the order. A retry would only mail them again.
       console.error(`webhook: payment ${payment.id} customer email failed (${(error as { code?: string }).code ?? 'unknown'})`)
