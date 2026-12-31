@@ -59,8 +59,10 @@ export async function POST(request: Request): Promise<Response> {
     try {
       await sendMail({ ...customerEmail(paid), attachments }, { idempotencyKey: `razorpay-paid-customer-${payment.id}` })
     } catch (error) {
-      // The seller already has the order. A retry would only mail them again.
+      // Return a retryable failure. The seller email is idempotent, so it will
+      // not be duplicated while Resend retries the customer's confirmation.
       console.error(`webhook: payment ${payment.id} customer email failed (${(error as { code?: string }).code ?? 'unknown'})`)
+      throw error
     }
   } catch (error) {
     console.error(`webhook: payment ${payment.id} failed (${(error as { code?: string }).code ?? 'error'})`)
