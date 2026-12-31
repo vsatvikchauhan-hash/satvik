@@ -50,7 +50,7 @@ async function processCapturedPayment(payment: PaymentEntity): Promise<void> {
       freeDelivery: true,
       paymentId: payment.id,
     }
-    await upsertOrder({
+    const stored = await upsertOrder({
       ...paid,
       status: 'paid',
       razorpayOrderId: order.id,
@@ -58,6 +58,11 @@ async function processCapturedPayment(payment: PaymentEntity): Promise<void> {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     })
+
+    if (stored.sellerEmailSent && stored.customerEmailSent) {
+      console.info(`webhook: payment ${payment.id} already saved and notified`)
+      return
+    }
 
     const missing = missingMailConfig()
     if (missing.length) {
@@ -70,13 +75,13 @@ async function processCapturedPayment(payment: PaymentEntity): Promise<void> {
 
     // Send both notifications concurrently. SMTP is bounded by server/mail.ts.
     const results = await Promise.allSettled([
-      sendMail({ ...sellerEmail(paid), attachments }),
-      sendMail({ ...customerEmail(paid), attachments }),
+      stored.sellerEmailSent ? Promise.resolve() : sendMail({ ...sellerEmail(paid), attachments }),
+      stored.customerEmailSent ? Promise.resolve() : sendMail({ ...customerEmail(paid), attachments }),
     ])
     const failed = results.flatMap((result, index) =>
       result.status === 'rejected' ? [index === 0 ? 'seller' : 'customer'] : [],
     )
-    await upsertOrder({ ...paid, status: 'paid', razorpayOrderId: order.id, sellerEmailSent: results[0].status === 'fulfilled', customerEmailSent: results[1].status === 'fulfilled', createdAt: '', updatedAt: '' })
+    await upsertOrder({ ...paid, status: 'paid', razorpayOrderId: order.id, sellerEmailSent: !!stored.sellerEmailSent || results[0].status === 'fulfilled', customerEmailSent: !!stored.customerEmailSent || results[1].status === 'fulfilled', createdAt: '', updatedAt: '' })
     if (failed.length) {
       console.error(`webhook: payment ${payment.id} email delivery failed for ${failed.join(' and ')}`)
       return
@@ -89,7 +94,6 @@ async function processCapturedPayment(payment: PaymentEntity): Promise<void> {
 
 export async function POST(request: Request): Promise<Response> {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET
-  const missing = missingMailConfig()
   if (!secret || !process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
     console.error('webhook: Razorpay configuration is missing')
     return reply(503, { error: 'Not configured.' })
