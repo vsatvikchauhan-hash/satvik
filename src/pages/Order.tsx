@@ -130,7 +130,7 @@ export function Order() {
     const toPay = !paid && done.freeDelivery
     return (
       <div className="page-band page-full dark">
-        <h1 ref={result} tabIndex={-1}>{paid ? 'Thank you. Your payment is in' : toPay ? 'Order placed. One step left' : 'We have your order'}</h1>
+        <h1 ref={result} tabIndex={-1}>{paid ? 'Payment submitted' : toPay ? 'Order placed. One step left' : 'We have your order'}</h1>
         {toPay && (
           <>
             <p className="lede">Pay ₹{done.total} on Razorpay to confirm it. Enter ₹{done.total} as the amount there.</p>
@@ -140,7 +140,7 @@ export function Order() {
         {!paid && !toPay && <p className="lede">You have not paid yet. The team will contact you with the delivery charge and arrange payment.</p>}
         <p>
           {paid
-            ? `We will email ${done.details.email} as soon as Razorpay confirms the payment.`
+            ? `Your payment is being verified by Razorpay. We will email ${done.details.email} once the payment is confirmed.`
             : done.customerEmailSent === false
               ? 'The Kalaaकृति team has your order, but we could not email your invoice. Please keep the order number below.'
               : `We have emailed your invoice to ${done.details.email}. Check your spam folder if you do not see it.`}
