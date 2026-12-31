@@ -72,7 +72,7 @@ export async function listOrders(): Promise<StoredOrder[]> {
   } while (cursor)
 
   const records = await Promise.all(blobs.map(async (blob) => {
-    const result = await get(blob.pathname, { access: 'private', useCache: false })
+    const result = await get(blob.pathname, { access: 'private', useCache: false, token: blobToken() })
     if (!result?.stream) return null
     try {
       return JSON.parse(await new Response(result.stream).text()) as StoredOrder
