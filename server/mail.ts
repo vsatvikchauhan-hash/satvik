@@ -1,4 +1,4 @@
-import type { SendMailOptions } from 'nodemailer'
+import nodemailer, { type SendMailOptions } from 'nodemailer'
 import { BRAND_NAME, PAY_URL, PRODUCT_NAME } from '../shared/offer.ts'
 import { invoicePdf } from './invoice.ts'
 import { addressLines, type Order } from '../shared/order.ts'
@@ -12,68 +12,28 @@ export interface OrderDetails extends Order {
 }
 
 const SUPPORT = 'Questions? Reply to this email, or call Moksh on +91 63802 50985.'
-const REQUIRED = ['RESEND_API_KEY', 'MAIL_FROM', 'ORDER_NOTIFY_EMAIL']
+const REQUIRED = ['GMAIL_USER', 'GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'ORDER_NOTIFY_EMAIL']
 
 export const missingMailConfig = () => REQUIRED.filter((key) => !process.env[key])
 
-/**
- * Send transactional mail through Resend's HTTPS API. Nodemailer is used
- * only for its safe address formatting/types; no SMTP connection is opened.
- * The API key remains server-side in Vercel.
- */
-const mailbox = (value: unknown): string | string[] => {
-  const one = (entry: unknown): string => {
-    if (typeof entry === 'string') return entry
-    if (typeof entry === 'object' && entry !== null && 'address' in entry) {
-      const address = String(entry.address)
-      return 'name' in entry && typeof entry.name === 'string' && entry.name
-        ? `${entry.name} <${address}>`
-        : address
-    }
-    throw new Error('Invalid email address')
-  }
-  return Array.isArray(value) ? value.flatMap(one) : one(value)
-}
+/** Send transactional mail through the Gmail account's OAuth2 credentials. */
+export async function sendMail(message: SendMailOptions, _options: { idempotencyKey?: string } = {}) {
+  const { GMAIL_USER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN } = process.env
+  if (!GMAIL_USER || !GMAIL_CLIENT_ID || !GMAIL_CLIENT_SECRET || !GMAIL_REFRESH_TOKEN)
+    throw new Error('Gmail is not configured')
 
-export async function sendMail(message: SendMailOptions, options: { idempotencyKey?: string } = {}) {
-  const apiKey = process.env.RESEND_API_KEY
-  const from = process.env.MAIL_FROM
-  if (!apiKey || !from) throw new Error('Resend is not configured')
-
-  const attachments = (message.attachments ?? []).map((attachment) => {
-    const content = attachment.content
-    if (!Buffer.isBuffer(content) && typeof content !== 'string')
-      throw new Error('Unsupported email attachment content')
-    return {
-      filename: attachment.filename ?? 'attachment',
-      content: Buffer.isBuffer(content) ? content.toString('base64') : Buffer.from(content).toString('base64'),
-      content_type: attachment.contentType ?? 'application/octet-stream',
-    }
-  })
-  const payload = {
-    from,
-    to: mailbox(message.to!),
-    ...(message.replyTo ? { reply_to: mailbox(message.replyTo) } : {}),
-    subject: message.subject ?? '(no subject)',
-    ...(message.text ? { text: message.text } : {}),
-    ...(message.html ? { html: message.html } : {}),
-    ...(attachments.length ? { attachments } : {}),
-  }
-
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
+  const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+      type: 'OAuth2',
+      user: GMAIL_USER,
+      clientId: GMAIL_CLIENT_ID,
+      clientSecret: GMAIL_CLIENT_SECRET,
+      refreshToken: GMAIL_REFRESH_TOKEN,
     },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(15000),
   })
-  if (!response.ok) throw new Error(`Resend email request failed (${response.status})`)
-  const result = (await response.json()) as { id?: string }
-  if (!result.id) throw new Error('Resend did not return an email ID')
-  return result
+
+  return transporter.sendMail({ ...message, from: GMAIL_USER })
 }
 
 const escapeHtml = (value: string) =>
