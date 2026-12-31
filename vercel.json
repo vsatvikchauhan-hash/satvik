@@ -25,6 +25,5 @@
         }
       ]
     }
-  ],
-  "installCommand": "npm install --package-lock-only --include=dev --force && npm install --include=dev --force"
+  ]
 }
