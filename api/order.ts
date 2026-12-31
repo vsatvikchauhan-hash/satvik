@@ -29,12 +29,6 @@ export async function POST(request: Request): Promise<Response> {
   }
   if (!result.ok) return Response.json({ errors: result.errors }, { status: 400 })
 
-  const missing = missingMailConfig()
-  if (missing.length) {
-    console.error(`order: missing mail configuration: ${missing.join(', ')}`)
-    return fail(503, UNAVAILABLE)
-  }
-
   const { total, freeDelivery } = quote(result.order.quantity, now)
   const order = { ...result.order, reference, total, freeDelivery }
   const keyId = process.env.RAZORPAY_KEY_ID
@@ -65,6 +59,12 @@ export async function POST(request: Request): Promise<Response> {
     await upsertOrder({ ...order, status: freeDelivery ? 'awaiting_payment' : 'awaiting_delivery_quote', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
   } catch (storageError) {
     console.error('order ' + reference + ': could not save order (' + (storageError as Error).name + ')')
+    return fail(503, UNAVAILABLE)
+  }
+
+  const missing = missingMailConfig()
+  if (missing.length) {
+    console.error(`order ${reference}: saved, but email configuration is missing: ${missing.join(', ')}`)
     return fail(503, UNAVAILABLE)
   }
 
