@@ -3,6 +3,7 @@ import { quote } from '../shared/offer.ts'
 import { validateOrder } from '../shared/order.ts'
 import { customerEmail, invoiceFile, missingMailConfig, sellerEmail, sendMail } from '../server/mail.ts'
 import { NOTES_SOURCE, razorpay } from '../server/razorpay.ts'
+import { upsertOrder } from '../server/orders.ts'
 
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 const newReference = () => 'KAL-' + Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')
@@ -47,6 +48,12 @@ export async function POST(request: Request): Promise<Response> {
         receipt: reference,
         notes: { source: NOTES_SOURCE, reference, ...result.order, quantity: String(order.quantity) },
       })
+      try {
+        await upsertOrder({ ...order, status: 'awaiting_payment', razorpayOrderId: created.id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
+      } catch (storageError) {
+        console.error('order ' + reference + ': could not save order (' + (storageError as Error).name + ')')
+        return fail(503, UNAVAILABLE)
+      }
       return Response.json({ mode: 'razorpay', reference, total, freeDelivery, keyId, razorpayOrderId: created.id })
     } catch (error) {
       console.error(`order ${reference}: Razorpay order failed: ${(error as Error).message}`)
@@ -54,21 +61,32 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
 
+  try {
+    await upsertOrder({ ...order, status: freeDelivery ? 'awaiting_payment' : 'awaiting_delivery_quote', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
+  } catch (storageError) {
+    console.error('order ' + reference + ': could not save order (' + (storageError as Error).name + ')')
+    return fail(503, UNAVAILABLE)
+  }
+
   // Mail errors can quote addresses, so only the error code is logged.
   let attachments
   try {
     attachments = [await invoiceFile(order)]
     await sendMail({ ...sellerEmail(order), attachments })
+    await upsertOrder({ ...order, status: freeDelivery ? 'awaiting_payment' : 'awaiting_delivery_quote', sellerEmailSent: true, createdAt: '', updatedAt: '' })
   } catch (error) {
     console.error(`order ${reference}: invoice or seller email failed (${(error as { code?: string }).code ?? 'unknown'})`)
+    await upsertOrder({ ...order, status: freeDelivery ? 'awaiting_payment' : 'awaiting_delivery_quote', sellerEmailSent: false, createdAt: '', updatedAt: '' }).catch(() => {})
     return fail(502, UNAVAILABLE)
   }
 
   const response = { mode: 'email', reference, total, freeDelivery }
   try {
     await sendMail({ ...customerEmail(order), attachments })
+    await upsertOrder({ ...order, status: freeDelivery ? 'awaiting_payment' : 'awaiting_delivery_quote', customerEmailSent: true, createdAt: '', updatedAt: '' })
   } catch (error) {
     console.error(`order ${reference}: customer email failed (${(error as { code?: string }).code ?? 'unknown'})`)
+    await upsertOrder({ ...order, status: freeDelivery ? 'awaiting_payment' : 'awaiting_delivery_quote', customerEmailSent: false, createdAt: '', updatedAt: '' }).catch(() => {})
     return Response.json({ ...response, customerEmailSent: false })
   }
   return Response.json(response)
