@@ -17,7 +17,7 @@ npm run build      # typecheck, then dist/
 1. Every Buy button opens the order form at `/order`.
 2. The form checks the name, mobile number, email, PIN code, address, city and state, in the browser and again on the server. The PIN code must belong to the chosen state.
 3. An invoice is made as a PDF (`server/invoice.ts`). The seller gets it with the buyer's details, and the buyer gets it with the payment link.
-4. Only then does the buyer get the button to the seller's Razorpay page.
+4. During the launch offer, the buyer pays through Razorpay Checkout embedded in the order form; the server confirms the payment from Razorpay's signed webhook before sending the paid invoice.
 
 **Email must be set up before launch.** Without it the site cannot save an order, so it refuses to place one. The Razorpay link, price and offer end date are in `shared/offer.ts`.
 
