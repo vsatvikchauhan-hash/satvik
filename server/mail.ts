@@ -21,10 +21,18 @@ export const missingMailConfig = () => REQUIRED.filter((key) => !process.env[key
  * only for its safe address formatting/types; no SMTP connection is opened.
  * The API key remains server-side in Vercel.
  */
-const mailbox = (value: NonNullable<SendMailOptions['to']> | NonNullable<SendMailOptions['replyTo']>) => {
-  const one = (entry: string | { name?: string; address: string }) =>
-    typeof entry === 'string' ? entry : entry.name ? `${entry.name} <${entry.address}>` : entry.address
-  return Array.isArray(value) ? value.map(one) : one(value as string | { name?: string; address: string })
+const mailbox = (value: unknown): string | string[] => {
+  const one = (entry: unknown): string => {
+    if (typeof entry === 'string') return entry
+    if (typeof entry === 'object' && entry !== null && 'address' in entry) {
+      const address = String(entry.address)
+      return 'name' in entry && typeof entry.name === 'string' && entry.name
+        ? `${entry.name} <${address}>`
+        : address
+    }
+    throw new Error('Invalid email address')
+  }
+  return Array.isArray(value) ? value.flatMap(one) : one(value)
 }
 
 export async function sendMail(message: SendMailOptions, options: { idempotencyKey?: string } = {}) {
