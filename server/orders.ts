@@ -25,11 +25,16 @@ export interface StoredOrder {
 }
 
 const pathFor = (reference: string) => `orders/${reference}.json`
+const blobToken = () => {
+  const token = process.env.BLOB_READ_WRITE_TOKEN
+  if (!token) throw new Error('Preview Blob token is not configured')
+  return token
+}
 
 export async function upsertOrder(update: StoredOrder): Promise<StoredOrder> {
   const pathname = pathFor(update.reference)
   for (let attempt = 0; attempt < 5; attempt++) {
-    const current = await get(pathname, { access: 'private', useCache: false })
+    const current = await get(pathname, { access: 'private', useCache: false, token: blobToken() })
     const previous = current?.statusCode === 200 && current.stream
       ? JSON.parse(await new Response(current.stream).text()) as StoredOrder
       : null
@@ -42,13 +47,16 @@ export async function upsertOrder(update: StoredOrder): Promise<StoredOrder> {
     try {
       await put(pathname, JSON.stringify(next), {
         access: 'private',
+        token: blobToken(),
         contentType: 'application/json',
         ...(current ? { allowOverwrite: true, ifMatch: current.blob.etag } : {}),
       })
       return next
     } catch (error) {
       const message = error instanceof Error ? error.message : ''
-      if (attempt === 4 || (!/precondition|already exists|conflict/i.test(message) && !(error as { status?: number })?.status?.toString().startsWith('412'))) throw error
+      const e = error as { name?: string; status?: number; statusCode?: number }
+      const retryable = /precondition|already exists|conflict/i.test(message) || e.name === 'BlobPreconditionFailedError' || e.status === 412 || e.statusCode === 412
+      if (attempt === 4 || !retryable) throw error
     }
   }
   throw new Error('Could not save order after concurrent updates')
@@ -58,7 +66,7 @@ export async function listOrders(): Promise<StoredOrder[]> {
   const blobs = []
   let cursor: string | undefined
   do {
-    const page = await list({ prefix: 'orders/', limit: 1000, ...(cursor ? { cursor } : {}) })
+    const page = await list({ prefix: 'orders/', limit: 1000, token: blobToken(), ...(cursor ? { cursor } : {}) })
     blobs.push(...page.blobs)
     cursor = page.hasMore ? page.cursor : undefined
   } while (cursor)
