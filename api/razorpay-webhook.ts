@@ -1,5 +1,5 @@
 import { waitUntil } from '@vercel/functions'
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { verifyWebhookSignature } from '../server/webhook-signature.ts'
 import { validateOrder } from '../shared/order.ts'
 import { customerEmail, invoiceFile, missingMailConfig, sellerEmail, sendMail } from '../server/mail.ts'
 import { NOTES_SOURCE, razorpay } from '../server/razorpay.ts'
@@ -84,9 +84,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const raw = Buffer.from(await request.arrayBuffer())
-  const expected = Buffer.from(createHmac('sha256', secret).update(raw).digest('hex'))
-  const received = Buffer.from(request.headers.get('x-razorpay-signature') ?? '')
-  if (received.length !== expected.length || !timingSafeEqual(received, expected))
+  if (!verifyWebhookSignature(raw, request.headers.get('x-razorpay-signature') ?? '', secret))
     return reply(401, { error: 'Invalid signature.' })
 
   let event: WebhookEvent
